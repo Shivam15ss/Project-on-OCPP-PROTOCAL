@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>EVCS Dashboard</title>
+    <style>
+        body { font-family: Arial; background:#f5f5f5; }
+        .card { background:white; padding:20px; margin:20px; border-radius:10px; }
+        #meter { font-size: 40px; color: green; }
+        table { width:100%; border-collapse: collapse; margin-top:10px; }
+        th, td { border:1px solid #ddd; padding:8px; text-align:center; }
+        th { background:#eee; }
+    </style>
+</head>
+<body>
+
+<h1>EV Charger Dashboard</h1>
+
+<!-- Charger Status -->
+<div class="card">
+    <h2>Charger Status</h2>
+    {% for charger in chargers %}
+        <p><strong>{{ charger.id }}</strong> ({{ charger.model|default:"Unknown Model" }}): {{ charger.status }}</p>
+    {% empty %}
+        <p>No chargers available</p>
+    {% endfor %}
+    <p id="charger-status">Waiting...</p>
+</div>
+
+<!-- Transaction Info -->
+<div class="card">
+    <h2>Recent Transactions</h2>
+    <table>
+        <tr>
+            <th>ID</th>
+            <th>Charger</th>
+            <th>Price (₹)</th>
+            <th>Energy (kWh)</th>
+            <th>Start</th>
+            <th>Stop</th>
+        </tr>
+        {% for tx in transactions %}
+        <tr>
+            <td>{{ tx.transaction_id }}</td>
+            <td>{{ tx.charger.id }}</td>
+            <td>₹{{ tx.price|floatformat:2 }}</td>
+            <td>{{ tx.energy_kwh|default:"0" }}</td>
+            <td>{{ tx.start_timestamp }}</td>
+            <td>{{ tx.stop_timestamp|default:"-" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6">No transactions yet</td></tr>
+        {% endfor %}
+    </table>
+    <p>Live Transaction ID: <span id="tx-id">-</span></p>
+    <p>Live Energy (kWh): <span id="energy">0</span></p>
+</div>
+
+<!-- Real-Time Energy -->
+<div class="card">
+    <h2>Real-Time Energy (MeterValues)</h2>
+    <div id="meter">0 Wh</div>
+</div>
+
+<!-- Latest Event -->
+<div class="card">
+    <h2>Latest Event</h2>
+    <pre id="last-event">None</pre>
+</div>
+
+<script>
+    const wsScheme = window.location.protocol === "https:" ? "wss" : "ws";
+    const socket = new WebSocket(
+        wsScheme + "://" + window.location.host + "/ws/dashboard/"
+    );
+
+    socket.onopen = () => {
+        console.log("✅ Dashboard WebSocket connected");
+    };
+
+    socket.onclose = () => {
+        console.log("❌ Dashboard WebSocket disconnected");
+    };
+
+    socket.onerror = (error) => {
+        console.error("WebSocket error:", error);
+    };
+
+    socket.onmessage = function (event) {
+        const data = JSON.parse(event.data);
+        console.log("message:", "' Welcome cleint[]'");
+        console.log("message:", "i am admin dashboard");
+
+        document.getElementById("last-event").innerText =
+            JSON.stringify(data, null, 2);
+
+        if (data.event === "StartTransaction") {
+            document.getElementById("charger-status").innerText = "Charging";
+        }
+
+        if (data.event === "StopTransaction") {
+            document.getElementById("charger-status").innerText = "Available";
+        }
+
+        if (data.event === "MeterValues") {
+            document.getElementById("meter").innerText = data.value + " Wh";
+        }
+
+        if (data.event === "TransactionUpdate") {
+            document.getElementById("tx-id").innerText = data.transaction_id;
+            document.getElementById("energy").innerText = data.energy_kwh + " kWh";
+        }
+    };
+</script>
+
+
+</body>
+</html>
+
+
